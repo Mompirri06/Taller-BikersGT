@@ -1,0 +1,614 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gran Taller Mecánico / Bikers — Sistema</title>
+
+
+<style>
+:root{
+  --bg:#d9dfe6;
+  --card:#ffffff;
+  --accent:#0b76ff;
+  --muted:#6b7280;
+  --success:#16a34a;
+  --danger:#dc2626;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; font-family: Inter, Arial, sans-serif; background:linear-gradient(#e9eef6,var(--bg)); color:#0f172a;
+  -webkit-font-smoothing:antialiased; padding:22px; min-height:100vh;
+}
+
+.container{max-width:1400px;margin:0 auto}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:56px;height:56px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+.title{font-size:20px;margin:0}
+.subtitle{font-size:13px;color:var(--muted)}
+.card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(16,24,40,0.06)}
+
+.grid{display:grid;grid-template-columns:1fr 440px;gap:18px;margin-bottom:18px}
+@media(max-width:1200px){.grid{grid-template-columns:1fr 420px}}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+
+.list-only .grid{grid-template-columns:1fr}
+.list-only .grid > div:first-child{display:none}
+.list-only .grid > div:last-child{grid-column:1/-1}
+
+
+.form-only .grid{grid-template-columns:1fr}
+.form-only .grid > div:last-child{display:none}
+
+.form-section{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px}
+.row .col{flex:1}
+label{font-weight:600;font-size:13px;color:#334155;margin-bottom:6px}
+input[type="text"],input[type="email"],input[type="number"],select,textarea{
+  width:100%;padding:10px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px;
+}
+textarea{min-height:84px;resize:vertical}
+.btn{padding:10px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+.btn-primary{background:var(--accent);color:white}
+.btn-ghost{background:transparent;border:1px solid #e6eefc;color:var(--accent)}
+.small{padding:8px 10px;font-size:13px}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.badge{background:#f1f5f9;padding:10px 12px;border-radius:8px;font-weight:700;color:#0f172a}
+.table-wrap{overflow:auto;max-height:65vh}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{padding:10px 8px;border-bottom:1px solid #e6eef3;vertical-align:top;word-break:break-word}
+th{background:#0f172a;color:#fff;font-weight:700;text-align:left}
+.actions button{margin-right:6px}
+.footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
+
+/* visual enhancement for work-order card */
+.work-order{
+  border-left:4px solid var(--accent);padding-left:12px;background:linear-gradient(180deg,#fbfdff,#ffffff);
+  border-radius:8px;margin-bottom:8px;
+}
+.input-inline{display:flex;gap:8px}
+.input-inline input, .input-inline select{flex:1}
+.searchbox{display:flex;gap:8px;align-items:center}
+.searchbox input{padding:8px;border-radius:8px;border:1px solid #cbd5e1}
+.link-like{background:none;border:0;color:var(--accent);cursor:pointer;font-weight:700;padding:6px 8px}
+
+/* make the container fill vertical space better on tall screens */
+.page-wrapper{min-height:calc(100vh - 44px);display:flex;flex-direction:column}
+.content-flex{flex:1}
+
+/* small screens adjustments */
+@media(max-width:600px){
+  .logo{width:48px;height:48px}
+  .title{font-size:18px}
+  .subtitle{font-size:12px}
+  .grid{gap:12px}
+  .table-wrap{max-height:40vh}
+}
+</style>
+
+<!-- SheetJS to export xlsx -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="form-only"> <!-- start showing only the form -->
+<div class="page-wrapper">
+  <div class="container content-flex">
+
+    <div class="header">
+      <div class="brand">
+        <div class="logo">BT</div>
+        <div>
+          <div class="title">Gran Taller Mecánico / Bikers</div>
+          <div class="subtitle">Sistema local de registros — trabajo, historial, inventario básico</div>
+        </div>
+      </div>
+
+      <div style="text-align:right">
+        <div class="subtitle">Estado: <span id="dbState">inicializando...</span></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT: FORM (visible al entrar) -->
+      <div>
+        <div class="card">
+          <h3 style="margin:0 0 10px 0">Registrar cliente / Orden de trabajo</h3>
+
+          <div class="form-section">
+            <div class="work-order">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div style="font-weight:800">Nueva orden</div>
+                <div style="font-size:13px;color:var(--muted)">Fecha: <span id="nowDate"></span></div>
+              </div>
+
+              <!-- FORM -->
+              <div style="margin-top:10px">
+                <label>Nombre completo *</label>
+                <input id="f_nombre" type="text" placeholder="Ej. Juan Pérez">
+
+                <div class="row">
+                  <div class="col">
+                    <label>DPI</label>
+                    <input id="f_dpi" type="text" placeholder="Opcional">
+                  </div>
+                  <div class="col">
+                    <label>Teléfono *</label>
+                    <input id="f_telefono" type="text" placeholder="Ej. 5555-5555">
+                  </div>
+                </div>
+
+                <label>Correo</label>
+                <input id="f_correo" type="email">
+
+                <label>Dirección</label>
+                <input id="f_direccion" type="text">
+
+                <div class="row">
+                  <div class="col">
+                    <label>Marca *</label>
+                    <input id="f_marca" type="text" placeholder="Ej. Yamaha">
+                  </div>
+                  <div class="col">
+                    <label>Tipo de modelo (texto libre)</label>
+                    <input id="f_modelo" type="text" placeholder="Ej. XTZ / Sport / 250cc">
+                  </div>
+                </div>
+
+                <div class="row">
+                  <div class="col">
+                    <label>Año</label>
+                    <input id="f_anio" type="number" min="1900" max="2099" placeholder="2023">
+                  </div>
+                  <div class="col">
+                    <label>Placas</label>
+                    <input id="f_placas" type="text">
+                  </div>
+                </div>
+
+                <div class="row">
+                  <div class="col">
+                    <label>Color</label>
+                    <input id="f_color" type="text">
+                  </div>
+                  <div class="col">
+                    <label>Partes / repuestos (separar por comas)</label>
+                    <input id="f_partes" type="text" placeholder="Filtro, Aceite 10W40">
+                  </div>
+                </div>
+
+                <label>Tipo de servicio realizado *</label>
+                <select id="f_servicio">
+                  <option value="">-- seleccionar --</option>
+                  <option>Servicio menor</option>
+                  <option>Servicio mayor</option>
+                  <option>Cambio de aceite</option>
+                  <option>Alineación</option>
+                  <option>Reparación eléctrica</option>
+                  <option>Mantenimiento general</option>
+                  <option>Diagnóstico electrónico</option>
+                  <option>Personalización / modificación</option>
+                  <option>Otro</option>
+                </select>
+
+                <label>Notas / Observaciones</label>
+                <textarea id="f_notas" placeholder="Detalles, estado, aprobación del cliente..."></textarea>
+
+                <div style="display:flex;gap:8px;margin-top:12px">
+                  <button class="btn btn-primary" id="btnSave">Guardar y limpiar</button>
+                  <button class="btn small" id="btnSaveView">Guardar y ver registros</button>
+                  <button class="btn small" id="btnClear" style="background:#f3f4f6;color:#0f172a">Limpiar</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- quick inventory add -->
+            <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+              <label style="margin:0;font-weight:700;color:var(--muted);font-size:13px">Inventario rápido:</label>
+              <input id="inv_name" type="text" placeholder="Nombre parte">
+              <input id="inv_qty" type="number" placeholder="Cant." style="width:80px">
+              <button class="btn small" id="btnAddPart" style="background:#f97316">Agregar</button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- STATS & QUICK -->
+        <div style="margin-top:12px" class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-weight:800">Resumen rápido</div>
+            <div style="font-size:13px;color:var(--muted)"><button class="link-like" id="btnExportAll">Exportar XLSX</button></div>
+          </div>
+
+          <div class="stats" style="margin-top:12px">
+            <div class="badge">Total registros: <span id="statTotal">0</span></div>
+            <div class="badge">Hoy: <span id="statToday">0</span></div>
+            <div class="badge">Servicios top: <span id="statTop">—</span></div>
+          </div>
+
+          <div style="margin-top:10px;color:var(--muted);font-size:13px">
+            Consejos: usa el inventario para anotar partes usadas y el historial para ver reparaciones previas.
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LISTADO AMPLIO / TABLA -->
+      <div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:800">Registros & Historial</div>
+              <div style="font-size:13px;color:var(--muted)">Buscá por nombre, DPI, teléfono o servicio</div>
+            </div>
+
+            <button class="btn small" onclick="showForm()">Volver al registro</button>
+
+
+            <div style="display:flex;gap:8px;align-items:center">
+              <div class="searchbox">
+                <input id="searchBox" placeholder="Buscar..." />
+                <button class="btn small" id="btnSearch">Buscar</button>
+                <button class="btn small" id="btnClearSearch" style="background:#f3f4f6;color:#0f172a">Limpiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px" class="table-wrap">
+            <table id="tblRegistros">
+              <thead>
+                <tr>
+                  <th style="width:70px">#</th>
+                  <th style="width:180px">Cliente</th>
+                  <th style="width:150px">Contacto</th>
+                  <th style="width:220px">Moto / Partes</th>
+                  <th>Servicio</th>
+                  <th style="width:120px">Fecha</th>
+                  <th style="width:150px">Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+        </div>
+
+        <!-- Detalles / historial -->
+        <div style="margin-top:12px" class="card" id="detailCard" style="display:none">
+          <div id="detailContent"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer card">
+      
+    </div>
+  </div>
+</div>
+
+<!-- IndexedDB helper + app logic -->
+<script>
+/* ---------- IndexedDB (store: 'clientes', storeParts: 'inventario') ---------- */
+const DB_NAME = 'taller_db_v2', DB_VER = 1;
+let db;
+
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onerror = e => rej(e.target.error);
+    r.onupgradeneeded = e => {
+      const idb = e.target.result;
+      if(!idb.objectStoreNames.contains('clientes')){
+        const s = idb.createObjectStore('clientes',{keyPath:'id',autoIncrement:true});
+        s.createIndex('nombre','nombre',{unique:false});
+        s.createIndex('telefono','telefono',{unique:false});
+        s.createIndex('dpi','dpi',{unique:false});
+        s.createIndex('servicio','servicio',{unique:false});
+        s.createIndex('createdAt','createdAt',{unique:false});
+      }
+      if(!idb.objectStoreNames.contains('inventario')){
+        const p = idb.createObjectStore('inventario',{keyPath:'id',autoIncrement:true});
+        p.createIndex('name','name',{unique:false});
+      }
+    };
+    r.onsuccess = e => { db = e.target.result; res(db); };
+  });
+}
+
+function withStore(storeName,mode,fn){
+  return new Promise((res,rej)=>{
+    const tx = db.transaction(storeName,mode);
+    const store = tx.objectStore(storeName);
+    try{ fn(store,res,rej); }
+    catch(err){ rej(err); }
+  });
+}
+
+function addCliente(obj){ return withStore('clientes','readwrite',(s,res,rej)=>{ const rq=s.add(obj); rq.onsuccess=()=>res(rq.result); rq.onerror=e=>rej(e.target.error); }); }
+function updateCliente(obj){ return withStore('clientes','readwrite',(s,res,rej)=>{ const rq=s.put(obj); rq.onsuccess=()=>res(rq.result); rq.onerror=e=>rej(e.target.error); }); }
+function deleteCliente(id){ return withStore('clientes','readwrite',(s,res,rej)=>{ const rq=s.delete(Number(id)); rq.onsuccess=()=>res(); rq.onerror=e=>rej(e.target.error); }); }
+function getAllClientes(){ return new Promise((res,rej)=>{ const tx=db.transaction('clientes','readonly'); const s=tx.objectStore('clientes'); const rq=s.getAll(); rq.onsuccess=e=>res(e.target.result); rq.onerror=e=>rej(e.target.error); }); }
+function addPart(obj){ return withStore('inventario','readwrite',(s,res,rej)=>{ const rq=s.add(obj); rq.onsuccess=()=>res(rq.result); rq.onerror=e=>rej(e.target.error); }); }
+function getAllParts(){ return new Promise((res,rej)=>{ const tx=db.transaction('inventario','readonly'); const s=tx.objectStore('inventario'); const rq=s.getAll(); rq.onsuccess=e=>res(e.target.result); rq.onerror=e=>rej(e.target.error); }); }
+
+/* ---------- UI bindings ---------- */
+const dbState = document.getElementById('dbState');
+const nowDate = document.getElementById('nowDate');
+function isoNow(){ const d=new Date(); return d.toLocaleString(); }
+nowDate.textContent = isoNow();
+
+document.getElementById('btnClear').onclick = e => { e.preventDefault(); clearForm(); };
+document.getElementById('btnSave').onclick = async e => { e.preventDefault(); await saveAndClear(false); };
+document.getElementById('btnSaveView').onclick = async e => { e.preventDefault(); await saveAndClear(true); };
+document.getElementById('btnAddPart').onclick = async e => {
+  const name = document.getElementById('inv_name').value.trim();
+  const qty = Number(document.getElementById('inv_qty').value) || 1;
+  if(!name){ alert('Nombre de parte requerido'); return; }
+  await addPart({name, qty, createdAt:new Date().toISOString()});
+  document.getElementById('inv_name').value=''; document.getElementById('inv_qty').value='';
+  refreshParts();
+};
+
+document.getElementById('btnSearch').onclick = refreshTable;
+document.getElementById('btnClearSearch').onclick = () => { document.getElementById('searchBox').value=''; refreshTable(); };
+document.getElementById('btnExportAll').onclick = exportAllXLSX;
+
+/* ---------- App flow ---------- */
+async function init(){
+  try{
+    await openDB();
+    dbState.textContent='base lista'; dbState.style.color='green';
+    await refreshTable();
+    await refreshStats();
+    await refreshParts();
+    // ensure initial view is form-only (user wanted to see only form first)
+    document.body.classList.remove('list-only');
+    document.body.classList.add('form-only');
+  }catch(err){
+    console.error(err); dbState.textContent='error'; dbState.style.color='red';
+  }
+}
+init();
+
+function readForm(){
+  return {
+    nombre: document.getElementById('f_nombre').value.trim(),
+    dpi: document.getElementById('f_dpi').value.trim(),
+    telefono: document.getElementById('f_telefono').value.trim(),
+    correo: document.getElementById('f_correo').value.trim(),
+    direccion: document.getElementById('f_direccion').value.trim(),
+    marca: document.getElementById('f_marca').value.trim(),
+    modelo: document.getElementById('f_modelo').value.trim(),
+    anio: document.getElementById('f_anio').value,
+    placas: document.getElementById('f_placas').value.trim(),
+    color: document.getElementById('f_color').value.trim(),
+    partes: document.getElementById('f_partes').value.trim(),
+    servicio: document.getElementById('f_servicio').value,
+    notas: document.getElementById('f_notas').value.trim(),
+    createdAt: new Date().toISOString()
+  };
+}
+
+function validate(obj){
+  if(!obj.nombre) return 'Nombre es obligatorio';
+  if(!obj.telefono) return 'Teléfono es obligatorio';
+  if(!obj.marca) return 'Marca es obligatoria';
+  if(!obj.servicio) return 'Seleccioná tipo de servicio';
+  return null;
+}
+
+async function saveAndClear(goToList){
+  const data = readForm();
+  const v = validate(data); if(v){ alert(v); return; }
+  await addCliente(data);
+  clearForm();
+  await refreshTable();
+  await refreshStats();
+  if(goToList) showList(); 
+  alert('Guardado correctamente');
+}
+
+function clearForm(){
+  document.getElementById('f_nombre').value=''; document.getElementById('f_dpi').value='';
+  document.getElementById('f_telefono').value=''; document.getElementById('f_correo').value='';
+  document.getElementById('f_direccion').value=''; document.getElementById('f_marca').value='';
+  document.getElementById('f_modelo').value=''; document.getElementById('f_anio').value='';
+  document.getElementById('f_placas').value=''; document.getElementById('f_color').value='';
+  document.getElementById('f_partes').value=''; document.getElementById('f_servicio').value='';
+  document.getElementById('f_notas').value='';
+}
+
+/* ---------- New: toggle views ---------- */
+function showList(){
+  // switch body classes to list-only so right column takes full width
+  document.body.classList.remove('form-only');
+  document.body.classList.add('list-only');
+  // refresh data shown
+  refreshTable();
+}
+function showForm(){
+  document.body.classList.remove('list-only');
+  document.body.classList.add('form-only');
+  // optionally scroll to top
+  window.scrollTo({top:0,behavior:'smooth'});
+  // refresh stats in case something changed
+  refreshStats();
+}
+
+/* ---------- Refresh Table & actions ---------- */
+async function refreshTable(){
+  const all = await getAllClientes();
+  const q = (document.getElementById('searchBox').value||'').toLowerCase().trim();
+  const rows = all.filter(r=>{
+    if(!q) return true;
+    return (r.nombre||'').toLowerCase().includes(q) ||
+           (r.dpi||'').toLowerCase().includes(q) ||
+           (r.telefono||'').toLowerCase().includes(q) ||
+           (r.servicio||'').toLowerCase().includes(q) ||
+           (r.marca||'').toLowerCase().includes(q);
+  }).sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt));
+  const tbody = document.querySelector('#tblRegistros tbody');
+  tbody.innerHTML='';
+  rows.forEach((r,idx)=>{
+    const tr = document.createElement('tr');
+    const partsSummary = (r.partes || '').split(',').slice(0,3).join(', ');
+    tr.innerHTML = `
+      <td style="font-weight:800">${r.id || ''}</td>
+      <td><div style="font-weight:700">${escapeHTML(r.nombre)}</div><div style="font-size:12px;color:${'var(--muted)'}">DPI: ${escapeHTML(r.dpi||'—')}</div></td>
+      <td><div style="font-weight:600">${escapeHTML(r.telefono)}</div><div style="font-size:12px">${escapeHTML(r.correo||'—')}</div></td>
+      <td><div style="font-weight:600">${escapeHTML(r.marca || '')} ${escapeHTML(r.modelo || '')}</div><div style="font-size:12px">Placas: ${escapeHTML(r.placas||'—')} • ${escapeHTML(r.color||'—')}</div><div style="font-size:12px;color:var(--muted)">Partes: ${escapeHTML(partsSummary||'—')}</div></td>
+      <td>${escapeHTML(r.servicio)}</td>
+      <td style="font-size:12px">${new Date(r.createdAt).toLocaleString()}</td>
+      <td class="actions">
+        <button class="btn small" onclick="viewDetails(${r.id})">Ver</button>
+        <button class="btn small" onclick="editRecord(${r.id})">Editar</button>
+        <button class="btn small" style="background:#fee2e2;color:var(--danger)" onclick="delConfirm(${r.id})">Eliminar</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+
+async function viewDetails(id){
+  const all = await getAllClientes();
+  const r = all.find(x=>x.id===id);
+  if(!r) return alert('Registro no encontrado');
+  const html = `
+    <div style="font-weight:800">${escapeHTML(r.nombre)}</div>
+    <div style="font-size:13px;color:var(--muted)">Tel: ${escapeHTML(r.telefono)} • DPI: ${escapeHTML(r.dpi||'—')}</div>
+    <hr>
+    <div><b>Servicio:</b> ${escapeHTML(r.servicio)}</div>
+    <div><b>Marca / Modelo:</b> ${escapeHTML(r.marca)} ${escapeHTML(r.modelo || '')}</div>
+    <div><b>Partes:</b> ${escapeHTML(r.partes||'—')}</div>
+    <div><b>Notas:</b> ${escapeHTML(r.notas||'—')}</div>
+    <div style="margin-top:8px"><button class="btn small" onclick="closeDetail()">Cerrar</button> <button class="btn small" onclick="printWorkOrder(${r.id})">Imprimir orden</button></div>
+  `;
+  const dc = document.getElementById('detailCard'); dc.style.display='block';
+  document.getElementById('detailContent').innerHTML = html;
+}
+
+function closeDetail(){ document.getElementById('detailCard').style.display='none'; document.getElementById('detailContent').innerHTML=''; }
+
+async function editRecord(id){
+  const all = await getAllClientes();
+  const r = all.find(x=>x.id===id);
+  if(!r) return alert('Registro no encontrado');
+  // fill form with values for editing (we'll update instead of add)
+  document.getElementById('f_nombre').value = r.nombre||'';
+  document.getElementById('f_dpi').value = r.dpi||'';
+  document.getElementById('f_telefono').value = r.telefono||'';
+  document.getElementById('f_correo').value = r.correo||'';
+  document.getElementById('f_direccion').value = r.direccion||'';
+  document.getElementById('f_marca').value = r.marca||'';
+  document.getElementById('f_modelo').value = r.modelo||'';
+  document.getElementById('f_anio').value = r.anio||'';
+  document.getElementById('f_placas').value = r.placas||'';
+  document.getElementById('f_color').value = r.color||'';
+  document.getElementById('f_partes').value = r.partes||'';
+  document.getElementById('f_servicio').value = r.servicio||'';
+  document.getElementById('f_notas').value = r.notas||'';
+  // switch Save to Update mode
+  document.getElementById('btnSave').textContent = 'Actualizar';
+  document.getElementById('btnSave').onclick = async (e)=> {
+    e.preventDefault();
+    const updated = readForm();
+    const v = validate(updated); if(v){ alert(v); return; }
+    updated.id = id;
+    // keep createdAt original
+    const original = (await getAllClientes()).find(x=>x.id===id);
+    updated.createdAt = original.createdAt || new Date().toISOString();
+    await updateCliente(updated);
+    document.getElementById('btnSave').textContent = 'Guardar y limpiar';
+    document.getElementById('btnSave').onclick = async (e)=>{ e.preventDefault(); await saveAndClear(false); };
+    clearForm(); await refreshTable(); await refreshStats(); alert('Actualizado');
+  };
+  // show form pane and ensure user sees it
+  document.body.classList.remove('list-only');
+  document.body.classList.add('form-only');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function delConfirm(id){
+  if(!confirm('¿Eliminar este registro?')) return;
+  await deleteCliente(id);
+  await refreshTable();
+  await refreshStats();
+}
+
+/* ---------- Parts & Stats ---------- */
+async function refreshParts(){
+  const ps = await getAllParts();
+  // (we could show a list; for now we keep simple)
+  return ps;
+}
+
+async function refreshStats(){
+  const all = await getAllClientes();
+  document.getElementById('statTotal').textContent = all.length;
+  // today count
+  const today = new Date().toISOString().slice(0,10);
+  const todayCount = all.filter(r => (r.createdAt||'').slice(0,10) === today).length;
+  document.getElementById('statToday').textContent = todayCount;
+  // top services
+  const map = {};
+  all.forEach(r => { const s=r.servicio||'--'; map[s]=(map[s]||0)+1; });
+  const top = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', ') || '—';
+  document.getElementById('statTop').textContent = top;
+}
+
+/* ---------- Export XLSX (SheetJS) ---------- */
+async function exportAllXLSX(){
+  const all = await getAllClientes();
+  if(!all.length) return alert('No hay registros para exportar');
+  // normalize fields
+  const data = all.map(r => ({
+    id: r.id,
+    nombre: r.nombre,
+    dpi: r.dpi,
+    telefono: r.telefono,
+    correo: r.correo,
+    direccion: r.direccion,
+    marca: r.marca,
+    modelo: r.modelo,
+    anio: r.anio,
+    placas: r.placas,
+    color: r.color,
+    partes: r.partes,
+    servicio: r.servicio,
+    notas: r.notas,
+    createdAt: r.createdAt
+  }));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Registros');
+  const filename = `Registros_Taller_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, filename);
+}
+
+/* ---------- Print work order (simple) ---------- */
+async function printWorkOrder(id){
+  const all = await getAllClientes();
+  const r = all.find(x=>x.id===id);
+  if(!r) return alert('Registro no encontrado');
+  const win = window.open('','_blank','width=800,height=900');
+  win.document.write(`<html><head><title>Orden #${r.id}</title><style>body{font-family:Arial;padding:20px}h2{margin:0}table{width:100%;border-collapse:collapse}td{padding:6px;border:1px solid #ccc}</style></head><body>`);
+  win.document.write(`<h2>Orden de trabajo - Taller Bikers</h2><p><b>#</b> ${r.id} • <b>Fecha:</b> ${new Date(r.createdAt).toLocaleString()}</p>`);
+  win.document.write(`<table><tr><td><b>Cliente</b></td><td>${escapeHTML(r.nombre)}</td></tr>`);
+  win.document.write(`<tr><td><b>Contacto</b></td><td>${escapeHTML(r.telefono)} • ${escapeHTML(r.correo||'')}</td></tr>`);
+  win.document.write(`<tr><td><b>Moto</b></td><td>${escapeHTML(r.marca)} ${escapeHTML(r.modelo||'')} • ${escapeHTML(r.color||'')}</td></tr>`);
+  win.document.write(`<tr><td><b>Placas / Año</b></td><td>${escapeHTML(r.placas||'—')} / ${escapeHTML(r.anio||'—')}</td></tr>`);
+  win.document.write(`<tr><td><b>Partes</b></td><td>${escapeHTML(r.partes||'—')}</td></tr>`);
+  win.document.write(`<tr><td><b>Servicio</b></td><td>${escapeHTML(r.servicio)}</td></tr>`);
+  win.document.write(`<tr><td><b>Notas</b></td><td>${escapeHTML(r.notas||'')}</td></tr></table>`);
+  win.document.write(`<p style="margin-top:18px">Firma cliente: ____________________</p>`);
+  win.document.write('</body></html>');
+  win.document.close();
+  win.print();
+}
+
+/* ---------- Helpers ---------- */
+function escapeHTML(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
